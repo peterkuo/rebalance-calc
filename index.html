@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f4f3ee">
+  <meta name="description" content="Calculate buy-only or buy-and-sell portfolio rebalancing trades locally in your browser. Zero broker logins, no ads, offline ready.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Portfolio Rebalancer">
+  <meta property="og:description" content="Enter target weights and current balances to compute exact buy-only or buy-and-sell rebalance orders. 100% private and offline ready.">
+  <title>Portfolio Rebalancer</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-row">
+          <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 4v15M6 20h12M4 8h16M7 8l-2.5 5.5h5L7 8zm10 0l-2.5 5.5h5L17 8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <strong id="appTitle">Portfolio Rebalancer</strong>
+        </div>
+        <small class="meta" dir="ltr"><span id="version"></span> · <span id="betaTag">Beta</span> by TaiOne</small>
+      </div>
+      <div class="header-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- Top KPI Strip -->
+      <section class="card kpi-strip" aria-label="Portfolio totals">
+        <div class="kpi-item">
+          <span class="kpi-label" data-text="currentTotal">Current value</span>
+          <output id="kpiCurrent" class="kpi-val" dir="ltr">$0.00</output>
+        </div>
+        <label class="kpi-item kpi-cash" for="cashFlowInput">
+          <span class="kpi-label" data-text="cashFlow">Cash flow (+ buy / − withdraw)</span>
+          <div class="input-prefix" dir="ltr">
+            <span id="cashPrefix" class="affix">$</span>
+            <input id="cashFlowInput" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="5000">
+          </div>
+        </label>
+        <div class="kpi-item">
+          <span class="kpi-label" data-text="projectedTotal">After cash flow</span>
+          <output id="kpiProjected" class="kpi-val accent" dir="ltr">$0.00</output>
+        </div>
+      </section>
+
+      <!-- Controls Bar -->
+      <section class="controls-bar" aria-label="Strategy and presets">
+        <div class="segmented" role="group" data-aria-label="modeLabel" aria-label="Strategy">
+          <button id="modeBuyOnly" type="button" class="seg-btn active" aria-pressed="true" data-text="modeBuyOnly">Buy only</button>
+          <button id="modeBoth" type="button" class="seg-btn" aria-pressed="false" data-text="modeBoth">Buy &amp; sell</button>
+        </div>
+        <div class="selectors-group">
+          <label class="sr-only" for="currencySelect" data-text="currency">Currency</label>
+          <select id="currencySelect" aria-label="Currency"></select>
+          <label class="sr-only" for="presetSelect" data-text="preset">Example</label>
+          <select id="presetSelect" aria-label="Example"></select>
+        </div>
+      </section>
+
+      <!-- Status / Target mismatch banner -->
+      <div id="statusBanner" class="banner" role="status" hidden>
+        <span id="statusText"></span>
+        <button id="normalizeBtn" type="button" class="btn btn-sm" data-text="normalize" hidden>Normalize to 100%</button>
+      </div>
+
+      <!-- Workspace Grid: Summary first on mobile, side column on desktop -->
+      <div class="workspace">
+        <aside class="summary-col">
+          <section class="card summary-card" aria-labelledby="summaryHeading">
+            <div class="card-head">
+              <h1 id="summaryHeading" data-text="summaryTitle">Rebalance plan</h1>
+              <span id="effectiveBadge" class="pill neutral" hidden></span>
+            </div>
+
+            <div class="summary-grid">
+              <div class="stat">
+                <span class="stat-label" data-text="targetSum">Target sum</span>
+                <span id="statTargetSum" class="stat-val" dir="ltr">100.0%</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label" data-text="maxDrift">Max drift</span>
+                <span id="statMaxDrift" class="stat-val" dir="ltr">0.0% → 0.0%</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label" data-text="totalBuy">Total buy</span>
+                <span id="statTotalBuy" class="stat-val buy" dir="ltr">$0.00</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label" data-text="totalSell">Total sell</span>
+                <span id="statTotalSell" class="stat-val sell" dir="ltr">$0.00</span>
+              </div>
+              <div class="stat stat-wide">
+                <span class="stat-label" data-text="unallocated">Cash left</span>
+                <span id="statUnallocated" class="stat-val" dir="ltr">$0.00</span>
+              </div>
+            </div>
+
+            <div id="zeroSellNote" class="insight-box" hidden>
+              <span id="zeroSellLabel" class="insight-label"></span>
+              <strong id="zeroSellValue" class="insight-val" dir="ltr"></strong>
+            </div>
+
+            <div class="primary-actions">
+              <button id="copyPlanBtn" type="button" class="btn btn-primary" data-text="copyPlan">Copy trade plan</button>
+              <button id="sharePlanBtn" type="button" class="btn btn-secondary" data-text="sharePlan">Share summary</button>
+            </div>
+
+            <p class="privacy-line" data-text="privacyNote">Runs 100% locally in your browser. No brokerage login, ads, or data uploads.</p>
+          </section>
+
+          <!-- Stacked Allocation Comparison -->
+          <section class="card alloc-card" aria-labelledby="allocHeading">
+            <h2 id="allocHeading" data-text="allocationTitle">Allocation</h2>
+            <div class="bar-rows">
+              <div class="bar-row">
+                <span class="bar-label" data-text="barCurrent">Current</span>
+                <div id="barCurrent" class="stacked-bar" role="img" aria-label="Current allocation"></div>
+              </div>
+              <div class="bar-row">
+                <span class="bar-label" data-text="barAfter">After</span>
+                <div id="barAfter" class="stacked-bar" role="img" aria-label="After rebalance allocation"></div>
+              </div>
+              <div class="bar-row">
+                <span class="bar-label" data-text="barTarget">Target</span>
+                <div id="barTarget" class="stacked-bar" role="img" aria-label="Target allocation"></div>
+              </div>
+            </div>
+            <ul id="allocLegend" class="legend"></ul>
+          </section>
+        </aside>
+
+        <section class="holdings-col">
+          <div class="card holdings-card">
+            <div class="card-head">
+              <h2 data-text="holdingsTitle">Holdings</h2>
+              <button id="addAssetBtn" type="button" class="btn btn-sm btn-soft">
+                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <span data-text="addAsset">Add asset</span>
+              </button>
+            </div>
+
+            <div class="table-head" aria-hidden="true">
+              <span data-text="colAsset">Asset</span>
+              <span class="num" data-text="colValue">Current value</span>
+              <span class="num" data-text="colTarget">Target %</span>
+              <span class="num price-col" data-text="colPrice">Unit price</span>
+              <span class="num" data-text="colDrift">Now / Drift</span>
+              <span class="num" data-text="colAction">Order</span>
+              <span class="num" data-text="colAfter">After %</span>
+              <span></span>
+            </div>
+
+            <div id="holdingsList" class="holdings-list"></div>
+
+            <!-- Collapsible trade options -->
+            <details id="optionsPanel" class="options-panel">
+              <summary data-text="optionsToggle">Trade options</summary>
+              <div class="options-grid">
+                <label class="opt-field" for="minTradeInput">
+                  <span data-text="minTrade">Min trade</span>
+                  <div class="input-prefix" dir="ltr">
+                    <span id="minTradePrefix" class="affix">$</span>
+                    <input id="minTradeInput" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0">
+                  </div>
+                </label>
+                <label class="opt-check" for="showPricesToggle">
+                  <input id="showPricesToggle" type="checkbox">
+                  <span data-text="showPrices">Unit prices</span>
+                </label>
+                <label class="opt-check" for="wholeSharesToggle">
+                  <input id="wholeSharesToggle" type="checkbox">
+                  <span data-text="wholeShares">Whole shares only</span>
+                </label>
+              </div>
+            </details>
+
+            <!-- Data backup & maintenance row (low-frequency separated from primary CTA) -->
+            <div class="utility-row">
+              <div class="utility-group">
+                <button id="exportBtn" type="button" class="btn btn-sm" data-text="exportJson">Export JSON</button>
+                <button id="importBtn" type="button" class="btn btn-sm" data-text="importJson">Import JSON</button>
+                <input id="importFile" type="file" accept=".json,application/json" hidden>
+              </div>
+              <div class="utility-group danger-zone">
+                <button id="resetBtn" type="button" class="btn btn-sm btn-ghost" data-text="resetExample">Reset example</button>
+                <button id="clearBtn" type="button" class="btn btn-sm btn-ghost danger-text" data-text="clearAll">Clear</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="crashOverlay" class="crash-overlay" hidden>
+    <div class="crash-card">
+      <h2 data-text="crashTitle">Something went wrong</h2>
+      <p data-text="crashDesc">An unexpected error occurred. Your data may still be intact.</p>
+      <div class="crash-actions">
+        <button id="crashReload" type="button" class="btn btn-primary" data-text="crashReload">Reload</button>
+        <button id="crashReset" type="button" class="btn btn-secondary" data-text="crashReset">Reset data</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-btn" aria-label="Close">×</button>
+    </form>
+
+    <p class="beta-note" data-text="betaNotice"></p>
+
+    <section class="help-section">
+      <h3 data-text="helpIntroTitle">How it works</h3>
+      <p data-rich="helpIntro"></p>
+      <h3 data-text="helpModesTitle">Buy only vs. Buy &amp; sell</h3>
+      <p data-rich="helpModes"></p>
+      <h3 data-text="helpBackupTitle">Local data &amp; backup</h3>
+      <p data-rich="helpBackup"></p>
+      <h3 data-text="helpSharesTitle">Min trade &amp; whole shares</h3>
+      <p data-rich="helpShares"></p>
+      <h3 data-text="helpShareTitle">Disclaimer</h3>
+      <p data-text="helpDisclaimer"></p>
+    </section>
+
+    <!-- web:install -->
+    <div class="install-box">
+      <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+      <p data-text="browserUpdates"></p>
+      <span id="updateStatus" role="status"></span>
+      <a id="offline" href="./offline.html" download="rebalance-calc.html">
+        <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+      </a>
+      <p data-text="downloadHelp"></p>
+      <details id="versions">
+        <summary data-text="pastTitle">Version history</summary>
+        <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+        <p data-text="pastHint"></p>
+        <p id="versionNotice" role="status" hidden></p>
+        <ul id="pastVersions"></ul>
+        <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+      </details>
+      <h3>iPhone / iPad</h3>
+      <p data-text="installApple"></p>
+      <h3>Android</h3>
+      <p data-text="installAndroid"></p>
+    </div>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">Explore more apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=rebalance-calc&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" class="toast-undo" hidden></button>
+  </div>
+</body>
+</html>

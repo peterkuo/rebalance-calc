@@ -1,0 +1,3094 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f4f3ee">
+  <meta name="description" content="Calculate buy-only or buy-and-sell portfolio rebalancing trades locally in your browser. Zero broker logins, no ads, offline ready.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Portfolio Rebalancer">
+  <meta property="og:description" content="Enter target weights and current balances to compute exact buy-only or buy-and-sell rebalance orders. 100% private and offline ready.">
+  <title>Portfolio Rebalancer</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f4f3ee;
+  --surface: #fefdf9;
+  --surface-alt: #f0efe8;
+  --ink: #1f2b26;
+  --ink-muted: #536059;
+  --accent: #235347;
+  --accent-hover: #1b4238;
+  --accent-soft: #e6efeb;
+  --buy: #195e3f;
+  --buy-bg: #e5f2eb;
+  --sell: #99352d;
+  --sell-bg: #fae9e7;
+  --hold: #536059;
+  --hold-bg: #ecebe4;
+  --warn: #7d4e0d;
+  --warn-bg: #fbf2de;
+  --warn-line: #e4c98e;
+  --line: #dad7cd;
+  --line-strong: #c4c0b3;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --tap-min: 44px;
+  --top-gap: 32px;
+  --shadow: 0 1px 2px rgba(31, 43, 38, 0.05), 0 4px 16px rgba(31, 43, 38, 0.03);
+  font: 100%/1.45 system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(24px, 4svh, 52px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 18px; }
+}
+
+* { box-sizing: border-box; }
+@media screen {
+  [hidden] { display: none !important; }
+}
+
+body {
+  margin: 0;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+    max(14px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  overflow-x: hidden;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.shell {
+  width: min(100%, 74rem);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.brand {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.brand-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+  flex: none;
+}
+
+.brand strong {
+  font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+button, select, input, #offline {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+
+button, select, #offline {
+  min-height: var(--tap-min);
+  border-radius: var(--radius-sm);
+}
+
+button {
+  border: 1px solid transparent;
+  background: var(--surface-alt);
+  padding: 8px 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+button:active { filter: brightness(0.92); }
+button:disabled { opacity: 0.52; cursor: not-allowed; }
+
+.icon-btn {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  padding: 0;
+  font-weight: 600;
+  font-size: 1.05rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.icon-btn:hover { background: var(--surface-alt); }
+
+select {
+  min-height: var(--tap-min);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 0.94rem;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: none;
+  white-space: nowrap;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Cards */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* KPI Strip */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.kpi-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.kpi-label {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpi-val {
+  font-size: clamp(1.2rem, 2.5vw, 1.6rem);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.kpi-val.accent { color: var(--accent); }
+
+.input-prefix {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding-inline: 10px;
+  min-height: var(--tap-min);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.input-prefix:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(35, 83, 71, 0.15);
+}
+
+.affix {
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  margin-inline-end: 4px;
+  flex: none;
+}
+
+.input-prefix input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 8px 0;
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.input-prefix input:focus { outline: none; }
+
+/* Controls Bar */
+.controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.segmented {
+  display: inline-flex;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.seg-btn {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.93rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.seg-btn.active {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 650;
+  box-shadow: 0 1px 3px rgba(31, 43, 38, 0.1);
+}
+
+.selectors-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.selectors-group select {
+  font-size: 0.9rem;
+}
+
+/* Status Banner */
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.banner[hidden] { display: none; }
+
+/* Workspace Grid */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(18rem, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.holdings-col { order: 1; min-width: 0; }
+.summary-col {
+  order: 2;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: sticky;
+  top: 14px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.card-head h1, .card-head h2, .alloc-card h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.alloc-card h2 { margin-bottom: 10px; }
+
+/* Summary Card */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat {
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stat-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stat-label {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.stat-val {
+  font-size: 0.98rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.stat-val.buy { color: var(--buy); }
+.stat-val.sell { color: var(--sell); }
+.stat-val.warn { color: var(--warn); }
+
+.insight-box {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.84rem;
+}
+
+.insight-box[hidden] { display: none; }
+.insight-val { font-variant-numeric: tabular-nums; }
+
+.primary-actions {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.btn {
+  min-height: var(--tap-min);
+  padding: 8px 14px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+.btn svg { width: 15px; height: 15px; flex: none; }
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--accent-hover); }
+
+.btn-secondary {
+  background: var(--surface-alt);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+}
+
+.btn-soft {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.btn-sm {
+  min-height: 44px;
+  padding: 6px 11px;
+  font-size: 0.85rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.btn-sm.btn-soft {
+  border-color: transparent;
+  background: var(--accent-soft);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-muted);
+}
+.btn-ghost:hover { background: var(--surface-alt); }
+.danger-text { color: var(--sell); }
+
+.privacy-line {
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.pill.neutral { background: var(--warn-bg); color: var(--warn); }
+.pill[hidden] { display: none; }
+
+/* Allocation Bars */
+.bar-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 3.8rem minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.bar-label {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.stacked-bar {
+  height: 16px;
+  width: 100%;
+  background: var(--surface-alt);
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+}
+
+.bar-seg {
+  height: 100%;
+  min-width: 0;
+  transition: width 0.2s ease;
+}
+
+.bar-seg + .bar-seg {
+  box-shadow: inset 1px 0 0 rgba(254, 253, 249, 0.75);
+}
+
+.legend {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+}
+
+.swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex: none;
+}
+
+/* Holdings Table (Desktop) */
+.table-head, .holding-row {
+  display: grid;
+  grid-template-columns:
+    minmax(5.5rem, 1.15fr)
+    minmax(6.2rem, 1.05fr)
+    minmax(4.6rem, 0.75fr)
+    minmax(5.2rem, 0.9fr)
+    minmax(6.4rem, 1.05fr)
+    minmax(4.2rem, 0.65fr)
+    44px;
+  gap: 8px;
+  align-items: center;
+}
+
+.holdings-card.with-prices .table-head,
+.holdings-card.with-prices .holding-row {
+  grid-template-columns:
+    minmax(5rem, 1.05fr)
+    minmax(5.8rem, 1fr)
+    minmax(4.2rem, 0.7fr)
+    minmax(4.8rem, 0.8fr)
+    minmax(5rem, 0.85fr)
+    minmax(6.2rem, 1.05fr)
+    minmax(4rem, 0.6fr)
+    44px;
+}
+
+.holdings-card:not(.with-prices) .price-col { display: none; }
+
+.table-head {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  padding: 0 2px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.table-head .num { text-align: end; }
+
+.holdings-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.holding-row {
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+
+.holding-row:last-child { border-bottom: 0; }
+
+.cell-asset {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.asset-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.cell-input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-min);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  padding: 6px 8px;
+  font-size: 0.94rem;
+}
+
+.cell-input.num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(35, 83, 71, 0.14);
+}
+
+.cell-drift, .cell-after, .cell-action {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.drift-main {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.drift-sub {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+.drift-sub.pos { color: var(--sell); }
+.drift-sub.neg { color: var(--buy); }
+
+.action-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  font-weight: 650;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.action-badge.buy { background: var(--buy-bg); color: var(--buy); }
+.action-badge.sell { background: var(--sell-bg); color: var(--sell); }
+.action-badge.hold { background: var(--hold-bg); color: var(--hold); }
+
+.shares-sub {
+  display: block;
+  font-size: 0.73rem;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.cell-after {
+  font-size: 0.88rem;
+  font-weight: 550;
+}
+
+.row-field-label { display: none; }
+
+.remove-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 1.2rem;
+}
+.remove-btn:hover { background: var(--sell-bg); color: var(--sell); }
+
+.empty-state {
+  padding: 20px 8px;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 0.92rem;
+}
+
+/* Trade options */
+.options-panel {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.options-panel summary {
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.options-panel summary::before {
+  content: "▸";
+  display: inline-block;
+  margin-inline-end: 6px;
+  transition: transform 0.14s ease;
+}
+
+.options-panel[open] summary::before { transform: rotate(90deg); }
+
+.options-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 6px 0 8px;
+}
+
+.opt-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+.opt-field .input-prefix { width: 8.5rem; }
+
+.opt-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap-min);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.opt-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+/* Utility row */
+.utility-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.utility-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Help dialog */
+dialog {
+  color: inherit;
+  width: min(92vw, 32rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22);
+}
+
+dialog::backdrop { background: rgba(25, 34, 30, 0.42); }
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+dialog h2 { margin: 0; font-size: 1.2rem; }
+dialog h3 { margin: 14px 0 4px; font-size: 0.94rem; }
+dialog p { margin: 4px 0 8px; font-size: 0.9rem; line-height: 1.55; }
+
+.beta-note {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 0.84rem;
+}
+
+.install-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+#offline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+#update[hidden] { display: none; }
+#update {
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  margin-bottom: 6px;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.9rem; }
+
+#versions { margin-block: 12px; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.88rem; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.82rem; color: var(--ink-muted); }
+#pastVersions a, #allVersions {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface-alt); color: inherit; text-decoration: none;
+  padding: 8px 12px; border-radius: 10px; min-width: 48px; min-height: 44px;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; }
+#allVersions { width: 100%; margin-top: 4px; }
+#versions [hidden] { display: none; }
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 12px;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.footer-links a {
+  min-height: var(--tap-min);
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+
+/* Crash fallback */
+.crash-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(31, 43, 38, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 9999;
+}
+.crash-overlay[hidden] { display: none; }
+.crash-card {
+  width: min(100%, 24rem);
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+.crash-card h2 { margin: 0 0 8px; }
+.crash-card p { margin: 0 0 14px; color: var(--ink-muted); }
+.crash-actions { display: flex; gap: 10px; }
+
+/* Top-Layer Toast (R098) */
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 20px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.9rem;
+  max-width: min(92vw, 26rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+#toast:popover-open,
+#toast.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#toast:not(.show):not(:popover-open) {
+  display: none;
+}
+
+.toast-undo {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(254, 253, 249, 0.18);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.toast-undo[hidden] { display: none; }
+
+/* Tablet / Mobile Responsive Layout */
+@media (max-width: 960px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .summary-col {
+    order: 1;
+    position: static;
+  }
+  .holdings-col {
+    order: 2;
+  }
+}
+
+@media (max-width: 720px) {
+  .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .kpi-cash {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  .controls-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .segmented {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .selectors-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .primary-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .table-head { display: none; }
+
+  .holdings-card:not(.with-prices) .holding-row,
+  .holdings-card.with-prices .holding-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+  }
+
+  .row-field-label {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--ink-muted);
+    margin-bottom: 2px;
+  }
+
+  .cell-asset {
+    grid-column: 1 / 2;
+    order: 1;
+  }
+  .cell-remove {
+    grid-column: 2 / 3;
+    order: 2;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .cell-value {
+    grid-column: 1 / 2;
+    order: 3;
+  }
+  .cell-target {
+    grid-column: 2 / 3;
+    order: 4;
+  }
+  .price-col {
+    grid-column: 1 / -1;
+    order: 5;
+  }
+  .cell-drift {
+    grid-column: 1 / 2;
+    order: 6;
+    text-align: start;
+  }
+  .cell-after {
+    grid-column: 2 / 3;
+    order: 7;
+    text-align: end;
+  }
+  .cell-action {
+    grid-column: 1 / -1;
+    order: 8;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 6px;
+    border-top: 1px dashed var(--line-strong);
+    text-align: start;
+  }
+  .cell-action .action-badge {
+    font-size: 0.94rem;
+    padding: 5px 10px;
+  }
+
+  .utility-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .utility-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 440px) {
+  .topbar {
+    align-items: flex-start;
+  }
+  .header-actions {
+    gap: 6px;
+  }
+  #language {
+    min-width: 7.4rem;
+    font-size: 0.86rem;
+    padding-inline: 6px;
+  }
+  .card {
+    padding: 12px;
+  }
+  .options-grid {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .opt-field {
+    justify-content: space-between;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-row">
+          <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 4v15M6 20h12M4 8h16M7 8l-2.5 5.5h5L7 8zm10 0l-2.5 5.5h5L17 8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <strong id="appTitle">Portfolio Rebalancer</strong>
+        </div>
+        <small class="meta" dir="ltr"><span id="version"></span> · <span id="betaTag">Beta</span> by TaiOne</small>
+      </div>
+      <div class="header-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- Top KPI Strip -->
+      <section class="card kpi-strip" aria-label="Portfolio totals">
+        <div class="kpi-item">
+          <span class="kpi-label" data-text="currentTotal">Current value</span>
+          <output id="kpiCurrent" class="kpi-val" dir="ltr">$0.00</output>
+        </div>
+        <label class="kpi-item kpi-cash" for="cashFlowInput">
+          <span class="kpi-label" data-text="cashFlow">Cash flow (+ buy / − withdraw)</span>
+          <div class="input-prefix" dir="ltr">
+            <span id="cashPrefix" class="affix">$</span>
+            <input id="cashFlowInput" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="5000">
+          </div>
+        </label>
+        <div class="kpi-item">
+          <span class="kpi-label" data-text="projectedTotal">After cash flow</span>
+          <output id="kpiProjected" class="kpi-val accent" dir="ltr">$0.00</output>
+        </div>
+      </section>
+
+      <!-- Controls Bar -->
+      <section class="controls-bar" aria-label="Strategy and presets">
+        <div class="segmented" role="group" data-aria-label="modeLabel" aria-label="Strategy">
+          <button id="modeBuyOnly" type="button" class="seg-btn active" aria-pressed="true" data-text="modeBuyOnly">Buy only</button>
+          <button id="modeBoth" type="button" class="seg-btn" aria-pressed="false" data-text="modeBoth">Buy &amp; sell</button>
+        </div>
+        <div class="selectors-group">
+          <label class="sr-only" for="currencySelect" data-text="currency">Currency</label>
+          <select id="currencySelect" aria-label="Currency"></select>
+          <label class="sr-only" for="presetSelect" data-text="preset">Example</label>
+          <select id="presetSelect" aria-label="Example"></select>
+        </div>
+      </section>
+
+      <!-- Status / Target mismatch banner -->
+      <div id="statusBanner" class="banner" role="status" hidden>
+        <span id="statusText"></span>
+        <button id="normalizeBtn" type="button" class="btn btn-sm" data-text="normalize" hidden>Normalize to 100%</button>
+      </div>
+
+      <!-- Workspace Grid: Summary first on mobile, side column on desktop -->
+      <div class="workspace">
+        <aside class="summary-col">
+          <section class="card summary-card" aria-labelledby="summaryHeading">
+            <div class="card-head">
+              <h1 id="summaryHeading" data-text="summaryTitle">Rebalance plan</h1>
+              <span id="effectiveBadge" class="pill neutral" hidden></span>
+            </div>
+
+            <div class="summary-grid">
+              <div class="stat">
+                <span class="stat-label" data-text="targetSum">Target sum</span>
+                <span id="statTargetSum" class="stat-val" dir="ltr">100.0%</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label" data-text="maxDrift">Max drift</span>
+                <span id="statMaxDrift" class="stat-val" dir="ltr">0.0% → 0.0%</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label" data-text="totalBuy">Total buy</span>
+                <span id="statTotalBuy" class="stat-val buy" dir="ltr">$0.00</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label" data-text="totalSell">Total sell</span>
+                <span id="statTotalSell" class="stat-val sell" dir="ltr">$0.00</span>
+              </div>
+              <div class="stat stat-wide">
+                <span class="stat-label" data-text="unallocated">Cash left</span>
+                <span id="statUnallocated" class="stat-val" dir="ltr">$0.00</span>
+              </div>
+            </div>
+
+            <div id="zeroSellNote" class="insight-box" hidden>
+              <span id="zeroSellLabel" class="insight-label"></span>
+              <strong id="zeroSellValue" class="insight-val" dir="ltr"></strong>
+            </div>
+
+            <div class="primary-actions">
+              <button id="copyPlanBtn" type="button" class="btn btn-primary" data-text="copyPlan">Copy trade plan</button>
+              <button id="sharePlanBtn" type="button" class="btn btn-secondary" data-text="sharePlan">Share summary</button>
+            </div>
+
+            <p class="privacy-line" data-text="privacyNote">Runs 100% locally in your browser. No brokerage login, ads, or data uploads.</p>
+          </section>
+
+          <!-- Stacked Allocation Comparison -->
+          <section class="card alloc-card" aria-labelledby="allocHeading">
+            <h2 id="allocHeading" data-text="allocationTitle">Allocation</h2>
+            <div class="bar-rows">
+              <div class="bar-row">
+                <span class="bar-label" data-text="barCurrent">Current</span>
+                <div id="barCurrent" class="stacked-bar" role="img" aria-label="Current allocation"></div>
+              </div>
+              <div class="bar-row">
+                <span class="bar-label" data-text="barAfter">After</span>
+                <div id="barAfter" class="stacked-bar" role="img" aria-label="After rebalance allocation"></div>
+              </div>
+              <div class="bar-row">
+                <span class="bar-label" data-text="barTarget">Target</span>
+                <div id="barTarget" class="stacked-bar" role="img" aria-label="Target allocation"></div>
+              </div>
+            </div>
+            <ul id="allocLegend" class="legend"></ul>
+          </section>
+        </aside>
+
+        <section class="holdings-col">
+          <div class="card holdings-card">
+            <div class="card-head">
+              <h2 data-text="holdingsTitle">Holdings</h2>
+              <button id="addAssetBtn" type="button" class="btn btn-sm btn-soft">
+                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <span data-text="addAsset">Add asset</span>
+              </button>
+            </div>
+
+            <div class="table-head" aria-hidden="true">
+              <span data-text="colAsset">Asset</span>
+              <span class="num" data-text="colValue">Current value</span>
+              <span class="num" data-text="colTarget">Target %</span>
+              <span class="num price-col" data-text="colPrice">Unit price</span>
+              <span class="num" data-text="colDrift">Now / Drift</span>
+              <span class="num" data-text="colAction">Order</span>
+              <span class="num" data-text="colAfter">After %</span>
+              <span></span>
+            </div>
+
+            <div id="holdingsList" class="holdings-list"></div>
+
+            <!-- Collapsible trade options -->
+            <details id="optionsPanel" class="options-panel">
+              <summary data-text="optionsToggle">Trade options</summary>
+              <div class="options-grid">
+                <label class="opt-field" for="minTradeInput">
+                  <span data-text="minTrade">Min trade</span>
+                  <div class="input-prefix" dir="ltr">
+                    <span id="minTradePrefix" class="affix">$</span>
+                    <input id="minTradeInput" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0">
+                  </div>
+                </label>
+                <label class="opt-check" for="showPricesToggle">
+                  <input id="showPricesToggle" type="checkbox">
+                  <span data-text="showPrices">Unit prices</span>
+                </label>
+                <label class="opt-check" for="wholeSharesToggle">
+                  <input id="wholeSharesToggle" type="checkbox">
+                  <span data-text="wholeShares">Whole shares only</span>
+                </label>
+              </div>
+            </details>
+
+            <!-- Data backup & maintenance row (low-frequency separated from primary CTA) -->
+            <div class="utility-row">
+              <div class="utility-group">
+                <button id="exportBtn" type="button" class="btn btn-sm" data-text="exportJson">Export JSON</button>
+                <button id="importBtn" type="button" class="btn btn-sm" data-text="importJson">Import JSON</button>
+                <input id="importFile" type="file" accept=".json,application/json" hidden>
+              </div>
+              <div class="utility-group danger-zone">
+                <button id="resetBtn" type="button" class="btn btn-sm btn-ghost" data-text="resetExample">Reset example</button>
+                <button id="clearBtn" type="button" class="btn btn-sm btn-ghost danger-text" data-text="clearAll">Clear</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="crashOverlay" class="crash-overlay" hidden>
+    <div class="crash-card">
+      <h2 data-text="crashTitle">Something went wrong</h2>
+      <p data-text="crashDesc">An unexpected error occurred. Your data may still be intact.</p>
+      <div class="crash-actions">
+        <button id="crashReload" type="button" class="btn btn-primary" data-text="crashReload">Reload</button>
+        <button id="crashReset" type="button" class="btn btn-secondary" data-text="crashReset">Reset data</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-btn" aria-label="Close">×</button>
+    </form>
+
+    <p class="beta-note" data-text="betaNotice"></p>
+
+    <section class="help-section">
+      <h3 data-text="helpIntroTitle">How it works</h3>
+      <p data-rich="helpIntro"></p>
+      <h3 data-text="helpModesTitle">Buy only vs. Buy &amp; sell</h3>
+      <p data-rich="helpModes"></p>
+      <h3 data-text="helpBackupTitle">Local data &amp; backup</h3>
+      <p data-rich="helpBackup"></p>
+      <h3 data-text="helpSharesTitle">Min trade &amp; whole shares</h3>
+      <p data-rich="helpShares"></p>
+      <h3 data-text="helpShareTitle">Disclaimer</h3>
+      <p data-text="helpDisclaimer"></p>
+    </section>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">Explore more apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=rebalance-calc&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" class="toast-undo" hidden></button>
+  </div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "Portfolio Rebalancer",
+    "betaLabel": "Beta",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "currentTotal": "Current value",
+    "cashFlow": "Cash flow (+ buy / − withdraw)",
+    "projectedTotal": "After cash flow",
+    "modeLabel": "Strategy",
+    "modeBuyOnly": "Buy only",
+    "modeBoth": "Buy & sell",
+    "modeSellOnlyBadge": "Sell-only withdrawal",
+    "currency": "Currency",
+    "preset": "Example",
+    "presetPlaceholder": "Load example…",
+    "presetClassic": "60/40 Core (USD)",
+    "presetThreeFund": "3-Fund Global (USD)",
+    "presetAllWeather": "All-Weather (USD)",
+    "presetTwCore": "TW Core ETF (TWD)",
+    "optionsToggle": "Trade options",
+    "minTrade": "Min trade",
+    "wholeShares": "Whole shares only",
+    "showPrices": "Unit prices",
+    "allocationTitle": "Allocation",
+    "barCurrent": "Current",
+    "barAfter": "After",
+    "barTarget": "Target",
+    "holdingsTitle": "Holdings",
+    "addAsset": "Add asset",
+    "normalize": "Normalize to 100%",
+    "colAsset": "Asset",
+    "colValue": "Current value",
+    "colTarget": "Target %",
+    "colPrice": "Unit price",
+    "colDrift": "Now / Drift",
+    "colAction": "Order",
+    "colAfter": "After %",
+    "removeAsset": "Remove asset",
+    "actionBuy": "Buy",
+    "actionSell": "Sell",
+    "actionHold": "Hold",
+    "sharesShort": "sh",
+    "summaryTitle": "Rebalance plan",
+    "targetSum": "Target sum",
+    "totalBuy": "Total buy",
+    "totalSell": "Total sell",
+    "unallocated": "Cash left",
+    "maxDrift": "Max drift",
+    "zeroSellNeeded": "Extra cash for exact zero-sell balance",
+    "zeroSellImpossible": "Impossible without selling (0% target held)",
+    "zeroSellReady": "Cash is enough for exact zero-sell balance",
+    "warnTargetMismatch": "Target weights sum to {sum}. Adjust weights or click Normalize to 100%.",
+    "warnZeroTarget": "Enter target weights greater than 0%.",
+    "warnNegativeTotal": "Withdrawal exceeds current portfolio value.",
+    "warnEmpty": "Add at least one asset to calculate trades.",
+    "warnZeroTotal": "Enter a positive balance or cash contribution.",
+    "copyPlan": "Copy trade plan",
+    "sharePlan": "Share summary",
+    "exportJson": "Export JSON",
+    "importJson": "Import JSON",
+    "resetExample": "Reset example",
+    "clearAll": "Clear",
+    "copied": "Trade plan copied.",
+    "copyFailed": "Copy failed. Please copy manually.",
+    "exported": "Backup JSON downloaded.",
+    "imported": "Backup restored.",
+    "importFailed": "Invalid backup file. Check the JSON format.",
+    "removedToast": "Removed {name}.",
+    "resetToast": "Reset to example.",
+    "clearedToast": "Portfolio cleared.",
+    "normalizedToast": "Targets normalized to 100%.",
+    "undo": "Undo",
+    "privacyNote": "Runs 100% locally in your browser. No brokerage login, ads, or data uploads.",
+    "helpIntroTitle": "How it works",
+    "helpIntro": "Enter each holding’s **current value** and **target %**, plus any **cash contribution (+)** or **withdrawal (−)**. All trades recalculate instantly in your browser.",
+    "helpModesTitle": "Buy only vs. Buy & sell",
+    "helpModes": "**Buy only** allocates new cash to the most underweight assets using water-filling math, minimizing drift without triggering sales. If cash is negative, it sells only the most overweight holdings. **Buy & sell** rebalances every asset back to its exact target percentage.",
+    "helpBackupTitle": "Local data & backup",
+    "helpBackup": "Your portfolio saves automatically in **local storage** on this device. Use **Export JSON** and **Import JSON** to back up or move between devices. Nothing is uploaded to any server.",
+    "helpSharesTitle": "Min trade & whole shares",
+    "helpShares": "Open **Trade options** to skip tiny orders below a **min trade** threshold or enter **unit prices** to estimate whole shares (floored so buys never exceed your cash budget).",
+    "helpShareTitle": "Disclaimer",
+    "helpDisclaimer": "For planning and estimation only. Not financial, tax, or investment advice. Double-check tickers, fees, taxes, and prices before placing orders with your broker.",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "otherApps": "Explore more apps by TaiOne ↗",
+    "otherAppsAria": "Explore more apps by TaiOne (opens in a new tab)",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "planHeader": "Portfolio Rebalance Plan",
+    "planMode": "Strategy",
+    "planCurrent": "Current",
+    "planCash": "Cash flow",
+    "planDrift": "Max drift",
+    "planTotalBuy": "Total buy",
+    "planTotalSell": "Total sell",
+    "planCashLeft": "Cash left",
+    "planNote": "Calculated locally · Portfolio Rebalancer",
+    "assetPlaceholder": "Ticker / Name",
+    "crashTitle": "Something went wrong",
+    "crashDesc": "An unexpected error occurred. Your data may still be intact.",
+    "crashReload": "Try again",
+    "crashReset": "Reset data",
+    "betaNotice": "Beta preview · Currently bilingual (English / Traditional Chinese). More languages before final release.",
+    "numApprox": "est."
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appTitle": "投資組合再平衡器",
+    "betaLabel": "Beta",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "currentTotal": "現有總市值",
+    "cashFlow": "投入／提領（+ 加碼／− 提領）",
+    "projectedTotal": "平衡後總市值",
+    "modeLabel": "平衡策略",
+    "modeBuyOnly": "只買不賣",
+    "modeBoth": "買賣平衡",
+    "modeSellOnlyBadge": "只賣不買（提領）",
+    "currency": "幣別",
+    "preset": "範例",
+    "presetPlaceholder": "載入範例…",
+    "presetClassic": "經典 60/40 (USD)",
+    "presetThreeFund": "三基金全球配置 (USD)",
+    "presetAllWeather": "全天候組合 (USD)",
+    "presetTwCore": "台灣核心 ETF (TWD)",
+    "optionsToggle": "交易選項",
+    "minTrade": "最小交易額",
+    "wholeShares": "僅計整股／單位",
+    "showPrices": "顯示單價",
+    "allocationTitle": "配置比例",
+    "barCurrent": "目前",
+    "barAfter": "平衡後",
+    "barTarget": "目標",
+    "holdingsTitle": "持股明細",
+    "addAsset": "新增資產",
+    "normalize": "自動正規化為 100%",
+    "colAsset": "標的名稱",
+    "colValue": "現有市值",
+    "colTarget": "目標 %",
+    "colPrice": "單位價格",
+    "colDrift": "目前／偏離",
+    "colAction": "建議操作",
+    "colAfter": "平衡後 %",
+    "removeAsset": "移除標的",
+    "actionBuy": "買進",
+    "actionSell": "賣出",
+    "actionHold": "續抱",
+    "sharesShort": "股",
+    "summaryTitle": "再平衡試算",
+    "targetSum": "目標比例總和",
+    "totalBuy": "總買進",
+    "totalSell": "總賣出",
+    "unallocated": "剩餘現金",
+    "maxDrift": "最大偏離",
+    "zeroSellNeeded": "零賣出完全平衡尚需加碼",
+    "zeroSellImpossible": "無法零賣出平衡（含 0% 標的）",
+    "zeroSellReady": "本次投入金額足夠達成零賣出平衡",
+    "warnTargetMismatch": "目標比例總和為 {sum}，請調整至 100% 或點「自動正規化為 100%」。",
+    "warnZeroTarget": "請至少設定一項大於 0% 的目標比例。",
+    "warnNegativeTotal": "提領金額超過目前總市值。",
+    "warnEmpty": "請至少新增一項資產才能試算。",
+    "warnZeroTotal": "請輸入大於 0 的市值或投入金額。",
+    "copyPlan": "複製交易清單",
+    "sharePlan": "分享摘要",
+    "exportJson": "匯出 JSON 備份",
+    "importJson": "匯入 JSON 備份",
+    "resetExample": "重設為範例",
+    "clearAll": "清空",
+    "copied": "已複製交易清單。",
+    "copyFailed": "複製失敗，請手動選取複製。",
+    "exported": "已下載 JSON 備份檔。",
+    "imported": "已還原 JSON 備份。",
+    "importFailed": "備份檔格式無效，請確認 JSON 內容。",
+    "removedToast": "已移除 {name}。",
+    "resetToast": "已重設為範例。",
+    "clearedToast": "已清空投資組合。",
+    "normalizedToast": "目標比例已正規化為 100%。",
+    "undo": "復原",
+    "privacyNote": "100% 純本機運算，免串接券商、免登入、零廣告、資料絕不上傳。",
+    "helpIntroTitle": "使用方式",
+    "helpIntro": "輸入各標的的**現有市值**與**目標比例 %**，以及本次**投入（+）或提領（−）現金**，畫面會即時算出最適平衡金額。",
+    "helpModesTitle": "只買不賣 vs 買賣平衡",
+    "helpModes": "**只買不賣**會採用「注水法（Water-filling）」把新投入資金優先補到落後最多的標的，減少賣出成本與稅負；若輸入負值提領，則自動切換為只賣超配標的。**買賣平衡**則精確調整每一檔回到目標比例。",
+    "helpBackupTitle": "資料保存與 JSON 備份",
+    "helpBackup": "設定與持股會自動保存在這台裝置的**瀏覽器本機儲存空間**。建議定期點選**匯出 JSON 備份**保存檔案，或透過**匯入 JSON 備份**還原至其他裝置，全程不上傳伺服器。",
+    "helpSharesTitle": "最小交易額與整股計算",
+    "helpShares": "展開**交易選項**可設定**最小交易額**過濾零碎交易，或開啟**顯示單價**換算建議**整股數**（買進採無條件捨去，避免超出投入預算）。",
+    "helpShareTitle": "免責聲明",
+    "helpDisclaimer": "本工具僅供資產配置試算參考，不構成投資、稅務或財務建議。實際下單前請於券商確認市價、手續費與匯率。",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "otherApps": "查看 TaiOne 的其他應用程式 ↗",
+    "otherAppsAria": "查看 TaiOne 的其他應用程式（另開分頁）",
+    "feedback": "回報問題／建議／敲碗",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "planHeader": "投資組合再平衡清單",
+    "planMode": "策略",
+    "planCurrent": "現有總市值",
+    "planCash": "現金流",
+    "planDrift": "最大偏離",
+    "planTotalBuy": "總買進",
+    "planTotalSell": "總賣出",
+    "planCashLeft": "剩餘現金",
+    "planNote": "純本機試算 · 投資組合再平衡器",
+    "assetPlaceholder": "代號／名稱",
+    "crashTitle": "發生未預期錯誤",
+    "crashDesc": "畫面遇到異常狀況，您可以先重新載入，或重設為預設範例。",
+    "crashReload": "重新整理畫面",
+    "crashReset": "重設資料",
+    "betaNotice": "Beta 試作版 · 目前提供英文與繁體中文介面，正式版轉正前將補齊完整多語系。",
+    "numApprox": "約"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hans')) return 'en';
+    if (parts.includes('hant') || parts.some(part => ['tw', 'hk', 'mo'].includes(part))) return 'zh-TW';
+    return 'en';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.RebalanceCalc = api;
+})(typeof globalThis !== 'undefined' ? globalThis : window, function () {
+  const CURRENCIES = Object.freeze({
+    USD: { code: 'USD', symbol: '$', decimals: 2, label: 'USD ($)' },
+    TWD: { code: 'TWD', symbol: 'NT$', decimals: 0, label: 'TWD (NT$)' },
+    EUR: { code: 'EUR', symbol: '€', decimals: 2, label: 'EUR (€)' },
+    JPY: { code: 'JPY', symbol: '¥', decimals: 0, label: 'JPY (¥)' },
+    GBP: { code: 'GBP', symbol: '£', decimals: 2, label: 'GBP (£)' },
+    CAD: { code: 'CAD', symbol: 'CA$', decimals: 2, label: 'CAD (CA$)' },
+    AUD: { code: 'AUD', symbol: 'A$', decimals: 2, label: 'AUD (A$)' },
+    SGD: { code: 'SGD', symbol: 'S$', decimals: 2, label: 'SGD (S$)' },
+    HKD: { code: 'HKD', symbol: 'HK$', decimals: 2, label: 'HKD (HK$)' },
+    KRW: { code: 'KRW', symbol: '₩', decimals: 0, label: 'KRW (₩)' },
+    CNY: { code: 'CNY', symbol: '¥', decimals: 2, label: 'CNY (¥)' }
+  });
+
+  const PALETTE = Object.freeze([
+    '#235347', '#4f7d70', '#8aa89d', '#c39a54',
+    '#5e728c', '#986a62', '#6e8460', '#847893',
+    '#3e6678', '#b08463'
+  ]);
+
+  const PRESETS = Object.freeze({
+    'classic-60-40': {
+      currency: 'USD',
+      cashFlow: 5000,
+      rows: [
+        { name: 'VTI', value: 54000, target: 45, price: 280 },
+        { name: 'VXUS', value: 11500, target: 15, price: 62 },
+        { name: 'BND', value: 28500, target: 30, price: 73 },
+        { name: 'SGOV', value: 6000, target: 10, price: 100.5 }
+      ]
+    },
+    'three-fund': {
+      currency: 'USD',
+      cashFlow: 2000,
+      rows: [
+        { name: 'VTI', value: 58000, target: 50, price: 280 },
+        { name: 'VXUS', value: 24000, target: 30, price: 62 },
+        { name: 'BND', value: 18000, target: 20, price: 73 }
+      ]
+    },
+    'all-weather': {
+      currency: 'USD',
+      cashFlow: 3000,
+      rows: [
+        { name: 'VTI', value: 38000, target: 30, price: 280 },
+        { name: 'TLT', value: 33000, target: 40, price: 92 },
+        { name: 'IEF', value: 14000, target: 15, price: 94 },
+        { name: 'GLD', value: 9500, target: 7.5, price: 245 },
+        { name: 'DBC', value: 5500, target: 7.5, price: 22 }
+      ]
+    },
+    'tw-core': {
+      currency: 'TWD',
+      cashFlow: 30000,
+      rows: [
+        { name: '0050', value: 580000, target: 50, price: 195 },
+        { name: '00878', value: 270000, target: 30, price: 22.5 },
+        { name: '00679B', value: 150000, target: 20, price: 29.8 }
+      ]
+    }
+  });
+
+  function getCurrency(code) {
+    return Object.hasOwn(CURRENCIES, code) ? CURRENCIES[code] : CURRENCIES.USD;
+  }
+
+  function defaultCurrencyForLocale(lang) {
+    if (lang === 'zh-TW') return 'TWD';
+    if (lang === 'zh-CN') return 'CNY';
+    if (lang === 'ja') return 'JPY';
+    if (lang === 'ko') return 'KRW';
+    if (['de', 'fr', 'es', 'it', 'pt'].includes(lang)) return 'EUR';
+    return 'USD';
+  }
+
+  function defaultPresetForLocale(lang) {
+    return lang === 'zh-TW' ? 'tw-core' : 'classic-60-40';
+  }
+
+  function parseNumber(raw) {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
+    if (typeof raw !== 'string') return NaN;
+    const cleaned = raw.replace(/[,\s_$€£¥₩NTCAHKS+]/gi, '').replace(/\u2212/g, '-').trim();
+    if (cleaned === '' || cleaned === '-') return 0;
+    const n = Number(cleaned);
+    return Number.isFinite(n) ? n : NaN;
+  }
+
+  function roundToStep(value, decimals) {
+    const factor = Math.pow(10, decimals);
+    return Math.round((value + Number.EPSILON * (value >= 0 ? 1 : -1)) * factor) / factor;
+  }
+
+  function formatMoney(value, currencyCode = 'USD', opts = {}) {
+    const cur = getCurrency(currencyCode);
+    const decimals = Number.isInteger(opts.decimals) ? opts.decimals : cur.decimals;
+    const num = Number.isFinite(value) ? value : 0;
+    const abs = Math.abs(num);
+    const formatted = abs.toLocaleString('en-US', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals
+    });
+    const sign = num < -Math.pow(10, -(decimals + 1)) ? '−' : (opts.signed && num > Math.pow(10, -(decimals + 1)) ? '+' : '');
+    return `${sign}${cur.symbol}${formatted}`;
+  }
+
+  function formatPct(value, digits = 1, signed = false) {
+    const num = Number.isFinite(value) ? value : 0;
+    const epsilon = Math.pow(10, -(digits + 1)) / 2;
+    const abs = Math.abs(num) < epsilon ? 0 : Math.abs(num);
+    const sign = num <= -epsilon ? '−' : (signed && num >= epsilon ? '+' : '');
+    return `${sign}${abs.toFixed(digits)}%`;
+  }
+
+  function normalizeTargets(rows) {
+    const valid = rows.map(r => Math.max(0, Number.isFinite(r.target) ? r.target : 0));
+    const sum = valid.reduce((a, b) => a + b, 0);
+    if (sum <= 0) return rows.map(r => ({ ...r }));
+    const scaled = valid.map(w => (w / sum) * 100);
+    // Round to 2 decimals with exact 100.00 sum using largest remainder.
+    const ints = scaled.map(v => Math.floor(v * 100 + 1e-9));
+    let rem = 10000 - ints.reduce((a, b) => a + b, 0);
+    const order = scaled
+      .map((v, idx) => ({ idx, frac: v * 100 - ints[idx] }))
+      .sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < order.length && rem > 0; i++) {
+      ints[order[i].idx] += 1;
+      rem -= 1;
+    }
+    return rows.map((r, idx) => ({ ...r, target: ints[idx] / 100 }));
+  }
+
+  // Exact buy-only water-filling: equalizes post-buy (value / weight) across funded assets.
+  function waterFillBuy(items, cash) {
+    const alloc = new Array(items.length).fill(0);
+    if (cash <= 0 || items.length === 0) return alloc;
+    const active = items
+      .map((it, idx) => ({ idx, value: it.value, weight: it.weight, ratio: it.value / it.weight }))
+      .sort((a, b) => a.ratio - b.ratio);
+
+    let remaining = cash;
+    let wSum = 0;
+    let level = active[0].ratio;
+
+    for (let i = 0; i < active.length; i++) {
+      wSum += active[i].weight;
+      const curRatio = active[i].ratio;
+      const nextRatio = i + 1 < active.length ? active[i + 1].ratio : Infinity;
+      const needed = (nextRatio - curRatio) * wSum;
+      if (!Number.isFinite(nextRatio) || remaining <= needed + 1e-12) {
+        level = curRatio + remaining / wSum;
+        remaining = 0;
+        break;
+      }
+      remaining -= needed;
+      level = nextRatio;
+    }
+
+    for (const a of active) {
+      alloc[a.idx] = Math.max(0, level * a.weight - a.value);
+    }
+    return alloc;
+  }
+
+  // Exact sell-only water-filling for withdrawals in buy-only mode.
+  function waterFillSell(values, weights, withdraw) {
+    const alloc = new Array(values.length).fill(0);
+    let remaining = withdraw;
+    if (remaining <= 0) return alloc;
+
+    // First liquidate assets with target === 0.
+    const zeroTargetTotal = values.reduce((acc, v, i) => (weights[i] <= 0 ? acc + v : acc), 0);
+    if (zeroTargetTotal > 0) {
+      const take = Math.min(remaining, zeroTargetTotal);
+      for (let i = 0; i < values.length; i++) {
+        if (weights[i] <= 0 && values[i] > 0) {
+          alloc[i] = -(take * (values[i] / zeroTargetTotal));
+        }
+      }
+      remaining -= take;
+    }
+    if (remaining <= 1e-12) return alloc;
+
+    const active = [];
+    for (let i = 0; i < values.length; i++) {
+      if (weights[i] > 0 && values[i] > 0) {
+        active.push({ idx: i, value: values[i], weight: weights[i], ratio: values[i] / weights[i] });
+      }
+    }
+    active.sort((a, b) => b.ratio - a.ratio);
+    if (active.length === 0) return alloc;
+
+    let wSum = 0;
+    let level = active[0].ratio;
+    for (let i = 0; i < active.length; i++) {
+      wSum += active[i].weight;
+      const curRatio = active[i].ratio;
+      const nextRatio = i + 1 < active.length ? active[i + 1].ratio : 0;
+      const canDrain = (curRatio - nextRatio) * wSum;
+      if (remaining <= canDrain + 1e-12) {
+        level = Math.max(0, curRatio - remaining / wSum);
+        remaining = 0;
+        break;
+      }
+      remaining -= canDrain;
+      level = nextRatio;
+    }
+    for (const a of active) {
+      const cut = Math.max(0, a.value - level * a.weight);
+      alloc[a.idx] -= Math.min(a.value, cut);
+    }
+    return alloc;
+  }
+
+  function roundBuysWithinBudget(rawBuys, budget, decimals) {
+    const scale = Math.pow(10, decimals);
+    const budgetUnits = Math.floor(budget * scale + 1e-9);
+    const floors = rawBuys.map(v => Math.max(0, Math.floor(v * scale + 1e-9)));
+    let used = floors.reduce((a, b) => a + b, 0);
+    let rem = Math.max(0, budgetUnits - used);
+    if (rem > 0) {
+      const order = rawBuys
+        .map((v, idx) => ({ idx, frac: v * scale - floors[idx], raw: v }))
+        .filter(x => x.raw > 0)
+        .sort((a, b) => b.frac - a.frac);
+      for (let i = 0; i < order.length && rem > 0; i++) {
+        floors[order[i].idx] += 1;
+        rem -= 1;
+      }
+    }
+    return floors.map(u => u / scale);
+  }
+
+  function roundSellsWithinBudget(rawSellsNeg, withdraw, decimals) {
+    const pos = rawSellsNeg.map(v => Math.max(0, -v));
+    return roundBuysWithinBudget(pos, withdraw, decimals).map(v => (v === 0 ? 0 : -v));
+  }
+
+  function roundBalancedTrades(rawTrades, netCashFlow, decimals) {
+    const scale = Math.pow(10, decimals);
+    const rounded = rawTrades.map(v => Math.round(v * scale));
+    const targetUnits = Math.round(netCashFlow * scale);
+    let diff = targetUnits - rounded.reduce((a, b) => a + b, 0);
+    if (diff !== 0) {
+      const order = rawTrades
+        .map((v, idx) => ({ idx, err: v * scale - rounded[idx], mag: Math.abs(v) }))
+        .filter(x => x.mag > 0)
+        .sort((a, b) => (diff > 0 ? b.err - a.err : a.err - b.err));
+      for (let i = 0; i < order.length && diff !== 0; i++) {
+        const step = diff > 0 ? 1 : -1;
+        rounded[order[i].idx] += step;
+        diff -= step;
+      }
+    }
+    return rounded.map(u => (u === 0 ? 0 : u / scale));
+  }
+
+  function calculateRebalance(input) {
+    const rows = Array.isArray(input?.rows) ? input.rows : [];
+    const cur = getCurrency(input?.currency);
+    const decimals = cur.decimals;
+    const mode = input?.mode === 'both' ? 'both' : 'buy-only';
+    const rawCashFlow = Number.isFinite(input?.cashFlow) ? input.cashFlow : 0;
+    const minTrade = Math.max(0, Number.isFinite(input?.minTrade) ? input.minTrade : 0);
+    const wholeShares = Boolean(input?.wholeShares);
+
+    const sanitized = rows.map((r, i) => ({
+      id: r.id || 'row-' + i,
+      name: String(r.name ?? '').trim() || `Asset ${i + 1}`,
+      value: Math.max(0, Number.isFinite(r.value) ? r.value : 0),
+      target: Math.max(0, Number.isFinite(r.target) ? r.target : 0),
+      price: Number.isFinite(r.price) && r.price > 0 ? r.price : 0,
+      color: PALETTE[i % PALETTE.length]
+    }));
+
+    const currentTotal = roundToStep(sanitized.reduce((s, r) => s + r.value, 0), decimals);
+    const targetSum = roundToStep(sanitized.reduce((s, r) => s + r.target, 0), 2);
+    const projectedTotal = roundToStep(currentTotal + rawCashFlow, decimals);
+
+    let status = 'ok';
+    if (sanitized.length === 0) status = 'empty';
+    else if (targetSum <= 0) status = 'zero-target';
+    else if (Math.abs(targetSum - 100) > 0.05) status = 'target-mismatch';
+    else if (projectedTotal < -Math.pow(10, -(decimals + 1))) status = 'negative-total';
+    else if (projectedTotal === 0) status = 'zero-total';
+
+    const weights = sanitized.map(r => (targetSum > 0 ? r.target / targetSum : 0));
+    const currentPcts = sanitized.map(r => (currentTotal > 0 ? (r.value / currentTotal) * 100 : 0));
+    const maxAbsDriftBefore = sanitized.length && currentTotal > 0
+      ? Math.max(...sanitized.map((r, i) => Math.abs(currentPcts[i] - r.target)))
+      : 0;
+
+    // Zero-sell exact balance requirement calculation (independent of whether cashFlow is enough)
+    let zeroSellTotalNeeded = null;
+    let zeroSellExtraCash = null;
+    if (status === 'ok' || status === 'target-mismatch') {
+      const hasZeroTargetWithValue = sanitized.some((r, i) => r.value > 0 && weights[i] <= 0);
+      if (!hasZeroTargetWithValue && weights.some(w => w > 0)) {
+        let maxRatio = 0;
+        for (let i = 0; i < sanitized.length; i++) {
+          if (weights[i] > 0) {
+            maxRatio = Math.max(maxRatio, sanitized[i].value / weights[i]);
+          }
+        }
+        zeroSellTotalNeeded = roundToStep(maxRatio, decimals);
+        zeroSellExtraCash = roundToStep(Math.max(0, maxRatio - projectedTotal), decimals);
+      }
+    }
+
+    if (status !== 'ok') {
+      return {
+        status,
+        effectiveMode: mode,
+        currency: cur.code,
+        currentTotal,
+        cashFlow: rawCashFlow,
+        projectedTotal,
+        targetSum,
+        totalBuy: 0,
+        totalSell: 0,
+        unallocatedCash: 0,
+        maxAbsDriftBefore,
+        maxAbsDriftAfter: maxAbsDriftBefore,
+        zeroSellTotalNeeded,
+        zeroSellExtraCash,
+        rows: sanitized.map((r, i) => ({
+          ...r,
+          currentPct: currentPcts[i],
+          driftPct: currentPcts[i] - r.target,
+          targetValue: 0,
+          rawTrade: 0,
+          trade: 0,
+          shares: null,
+          approxShares: r.price > 0 ? 0 : null,
+          afterValue: r.value,
+          afterPct: currentPcts[i],
+          afterDriftPct: currentPcts[i] - r.target,
+          action: 'hold'
+        }))
+      };
+    }
+
+    const effectiveMode = mode === 'buy-only' && rawCashFlow < 0 ? 'sell-only' : mode;
+    let trades = new Array(sanitized.length).fill(0);
+    const targetValues = sanitized.map((r, i) => projectedTotal * weights[i]);
+
+    if (effectiveMode === 'both') {
+      const rawDeltas = sanitized.map((r, i) => targetValues[i] - r.value);
+      trades = roundBalancedTrades(rawDeltas, rawCashFlow, decimals);
+      if (minTrade > 0) {
+        trades = trades.map(t => (Math.abs(t) < minTrade ? 0 : t));
+      }
+    } else if (effectiveMode === 'buy-only') {
+      if (rawCashFlow > 0) {
+        let excluded = new Set();
+        let best = new Array(sanitized.length).fill(0);
+        for (let iter = 0; iter <= sanitized.length; iter++) {
+          const eligible = [];
+          const idxMap = [];
+          for (let i = 0; i < sanitized.length; i++) {
+            if (weights[i] > 0 && !excluded.has(i)) {
+              eligible.push({ value: sanitized[i].value, weight: weights[i] });
+              idxMap.push(i);
+            }
+          }
+          if (eligible.length === 0) {
+            best = new Array(sanitized.length).fill(0);
+            break;
+          }
+          const subRaw = waterFillBuy(eligible, rawCashFlow);
+          const subRounded = roundBuysWithinBudget(subRaw, rawCashFlow, decimals);
+          best = new Array(sanitized.length).fill(0);
+          let dropped = false;
+          for (let j = 0; j < idxMap.length; j++) {
+            const origIdx = idxMap[j];
+            if (minTrade > 0 && subRounded[j] > 0 && subRounded[j] < minTrade) {
+              excluded.add(origIdx);
+              dropped = true;
+            } else {
+              best[origIdx] = subRounded[j];
+            }
+          }
+          if (!dropped) break;
+        }
+        trades = best;
+      }
+    } else if (effectiveMode === 'sell-only') {
+      const withdraw = Math.abs(rawCashFlow);
+      const rawSells = waterFillSell(
+        sanitized.map(r => r.value),
+        weights,
+        withdraw
+      );
+      trades = roundSellsWithinBudget(rawSells, withdraw, decimals);
+      if (minTrade > 0) {
+        trades = trades.map(t => (Math.abs(t) < minTrade ? 0 : t));
+      }
+    }
+
+    const eps = Math.pow(10, -(decimals + 1));
+    const finalRows = sanitized.map((r, i) => {
+      const rawTrade = trades[i];
+      let trade = rawTrade;
+      let shares = null;
+      const approxShares = r.price > 0 ? rawTrade / r.price : null;
+
+      if (wholeShares && r.price > 0 && Math.abs(rawTrade) > eps) {
+        const whole = Math.floor((Math.abs(rawTrade) + 1e-9) / r.price);
+        shares = rawTrade > 0 ? whole : -whole;
+        trade = roundToStep(shares * r.price, decimals);
+      }
+
+      const afterValue = roundToStep(Math.max(0, r.value + trade), decimals);
+      const action = trade > eps ? 'buy' : (trade < -eps ? 'sell' : 'hold');
+      return {
+        ...r,
+        currentPct: currentPcts[i],
+        driftPct: currentPcts[i] - r.target,
+        targetValue: roundToStep(targetValues[i], decimals),
+        rawTrade,
+        trade,
+        shares,
+        approxShares,
+        afterValue,
+        action
+      };
+    });
+
+    const totalBuy = roundToStep(finalRows.reduce((s, r) => s + (r.trade > 0 ? r.trade : 0), 0), decimals);
+    const totalSell = roundToStep(finalRows.reduce((s, r) => s + (r.trade < 0 ? -r.trade : 0), 0), decimals);
+    const investedAfter = roundToStep(finalRows.reduce((s, r) => s + r.afterValue, 0), decimals);
+    const unallocatedCash = roundToStep(rawCashFlow - (totalBuy - totalSell), decimals);
+
+    for (const r of finalRows) {
+      r.afterPct = investedAfter > 0 ? (r.afterValue / investedAfter) * 100 : 0;
+      r.afterDriftPct = r.afterPct - r.target;
+    }
+
+    const maxAbsDriftAfter = finalRows.length && investedAfter > 0
+      ? Math.max(...finalRows.map(r => Math.abs(r.afterDriftPct)))
+      : 0;
+
+    return {
+      status,
+      effectiveMode,
+      currency: cur.code,
+      currentTotal,
+      cashFlow: rawCashFlow,
+      projectedTotal,
+      investedAfter,
+      targetSum,
+      totalBuy,
+      totalSell,
+      unallocatedCash,
+      maxAbsDriftBefore,
+      maxAbsDriftAfter,
+      zeroSellTotalNeeded,
+      zeroSellExtraCash,
+      rows: finalRows
+    };
+  }
+
+  function validatePortfolioImport(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Invalid JSON object');
+    }
+    const rawRows = Array.isArray(data.rows) ? data.rows : null;
+    if (!rawRows || rawRows.length === 0 || rawRows.length > 100) {
+      throw new Error('Expected 1–100 holdings in "rows"');
+    }
+    const rows = rawRows.map((item, idx) => {
+      if (!item || typeof item !== 'object') throw new Error(`Invalid row at index ${idx}`);
+      const name = String(item.name ?? '').trim().slice(0, 40) || `Asset ${idx + 1}`;
+      const value = Number(item.value);
+      const target = Number(item.target);
+      const price = item.price === null || item.price === undefined || item.price === '' ? 0 : Number(item.price);
+      if (!Number.isFinite(value) || value < 0) throw new Error(`Invalid value for ${name}`);
+      if (!Number.isFinite(target) || target < 0 || target > 1000) throw new Error(`Invalid target for ${name}`);
+      if (!Number.isFinite(price) || price < 0) throw new Error(`Invalid price for ${name}`);
+      return { id: 'imp-' + idx + '-' + Math.random().toString(36).slice(2, 7), name, value, target, price };
+    });
+    const currency = Object.hasOwn(CURRENCIES, data.currency) ? data.currency : 'USD';
+    const mode = data.mode === 'both' ? 'both' : 'buy-only';
+    const cashFlow = Number.isFinite(Number(data.cashFlow)) ? Number(data.cashFlow) : 0;
+    const minTrade = Number.isFinite(Number(data.minTrade)) ? Math.max(0, Number(data.minTrade)) : 0;
+    const wholeShares = Boolean(data.wholeShares);
+    return { schemaVersion: 1, currency, mode, cashFlow, minTrade, wholeShares, rows };
+  }
+
+  return {
+    CURRENCIES,
+    PALETTE,
+    PRESETS,
+    getCurrency,
+    defaultCurrencyForLocale,
+    defaultPresetForLocale,
+    parseNumber,
+    roundToStep,
+    formatMoney,
+    formatPct,
+    normalizeTargets,
+    calculateRebalance,
+    validatePortfolioImport
+  };
+});
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const langStorageKey = 'rebalance-calc.language';
+const stateStorageKey = 'rebalance-calc.state.v1';
+
+const Calc = window.RebalanceCalc;
+
+// Global error escape hatch (never leave the user on a silent blank page).
+window.addEventListener('error', showCrashOverlay);
+window.addEventListener('unhandledrejection', showCrashOverlay);
+function showCrashOverlay() {
+  const overlay = el('crashOverlay');
+  if (overlay && overlay.hidden) overlay.hidden = false;
+}
+
+const languageSelect = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+const toastText = el('toastText');
+const toastUndo = el('toastUndo');
+let toastTimer = 0;
+let undoCallback = null;
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  toast.classList.remove('show');
+  toastUndo.hidden = true;
+  undoCallback = null;
+  if (typeof toast.hidePopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+  }
+}
+
+function showToast(message, opts = {}) {
+  if (!toast) return;
+  clearTimeout(toastTimer);
+  toastText.textContent = String(message ?? '');
+  if (typeof opts.onUndo === 'function') {
+    undoCallback = opts.onUndo;
+    toastUndo.textContent = opts.undoLabel || currentStrings().undo;
+    toastUndo.hidden = false;
+  } else {
+    undoCallback = null;
+    toastUndo.hidden = true;
+  }
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  const durationMs = opts.durationMs || (undoCallback ? 5000 : 1800);
+  toastTimer = setTimeout(hideToast, durationMs);
+}
+
+toastUndo.addEventListener('click', () => {
+  const cb = undoCallback;
+  hideToast();
+  if (cb) cb();
+});
+
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem(langStorageKey)); } catch {}
+
+function activeLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function currentStrings() {
+  return messages[activeLang()] || messages.en;
+}
+
+function cloneState(s) {
+  return {
+    schemaVersion: 1,
+    currency: s.currency,
+    mode: s.mode,
+    cashFlow: s.cashFlow,
+    minTrade: s.minTrade,
+    showPrices: Boolean(s.showPrices),
+    wholeShares: Boolean(s.wholeShares),
+    rows: s.rows.map(r => ({ ...r }))
+  };
+}
+
+let rowSeq = 1;
+function makeRowId() {
+  return 'r' + (rowSeq++) + '-' + Math.random().toString(36).slice(2, 6);
+}
+
+function buildPresetState(presetKey) {
+  const preset = Calc.PRESETS[presetKey] || Calc.PRESETS['classic-60-40'];
+  return {
+    schemaVersion: 1,
+    currency: preset.currency,
+    mode: 'buy-only',
+    cashFlow: preset.cashFlow,
+    minTrade: 0,
+    showPrices: false,
+    wholeShares: false,
+    rows: preset.rows.map(r => ({ id: makeRowId(), name: r.name, value: r.value, target: r.target, price: r.price || 0 }))
+  };
+}
+
+function loadInitialState() {
+  try {
+    const raw = localStorage.getItem(stateStorageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.schemaVersion === 1 && Array.isArray(parsed.rows)) {
+        const clean = {
+          schemaVersion: 1,
+          currency: Object.hasOwn(Calc.CURRENCIES, parsed.currency) ? parsed.currency : 'USD',
+          mode: parsed.mode === 'both' ? 'both' : 'buy-only',
+          cashFlow: Number.isFinite(Number(parsed.cashFlow)) ? Number(parsed.cashFlow) : 0,
+          minTrade: Number.isFinite(Number(parsed.minTrade)) ? Math.max(0, Number(parsed.minTrade)) : 0,
+          showPrices: Boolean(parsed.showPrices),
+          wholeShares: Boolean(parsed.wholeShares),
+          rows: parsed.rows.slice(0, 100).map((r, idx) => ({
+            id: typeof r?.id === 'string' && r.id ? r.id : makeRowId(),
+            name: String(r?.name ?? '').slice(0, 40) || `Asset ${idx + 1}`,
+            value: Math.max(0, Number.isFinite(Number(r?.value)) ? Number(r.value) : 0),
+            target: Math.max(0, Number.isFinite(Number(r?.target)) ? Number(r.target) : 0),
+            price: Math.max(0, Number.isFinite(Number(r?.price)) ? Number(r.price) : 0)
+          }))
+        };
+        return clean;
+      }
+    }
+  } catch { /* Fall back safely on corrupt or blocked storage */ }
+  return buildPresetState(Calc.defaultPresetForLocale(activeLang()));
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(stateStorageKey, JSON.stringify(state));
+  } catch { /* Ignore quota or private-mode restriction */ }
+}
+
+let state = loadInitialState();
+let lastResult = null;
+const rowRefs = new Map();
+
+function renderRichText(node, text) {
+  node.replaceChildren();
+  const parts = String(text ?? '').split(/(\*\*[^*]+\*\*)/g);
+  for (const part of parts) {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      const strong = document.createElement('strong');
+      strong.textContent = part.slice(2, -2);
+      node.append(strong);
+    } else if (part) {
+      node.append(part);
+    }
+  }
+}
+
+function populateStaticSelects() {
+  languageSelect.replaceChildren();
+  languageSelect.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) {
+    languageSelect.add(new Option(text.name, code));
+  }
+
+  const curSelect = el('currencySelect');
+  curSelect.replaceChildren();
+  for (const info of Object.values(Calc.CURRENCIES)) {
+    curSelect.add(new Option(info.label, info.code));
+  }
+  curSelect.value = state.currency;
+}
+
+function populatePresetSelect() {
+  const t = currentStrings();
+  const presetSelect = el('presetSelect');
+  presetSelect.replaceChildren();
+  presetSelect.add(new Option(t.presetPlaceholder, ''));
+  presetSelect.add(new Option(t.presetClassic, 'classic-60-40'));
+  presetSelect.add(new Option(t.presetThreeFund, 'three-fund'));
+  presetSelect.add(new Option(t.presetAllWeather, 'all-weather'));
+  presetSelect.add(new Option(t.presetTwCore, 'tw-core'));
+  presetSelect.value = '';
+}
+
+function translate() {
+  const code = activeLang();
+  const t = messages[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = t.appTitle;
+  el('appTitle').textContent = t.appTitle;
+  el('betaTag').textContent = t.betaLabel;
+  languageSelect.options[0].textContent = t.auto;
+  languageSelect.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) {
+    el(id).setAttribute('aria-label', t[id]);
+  }
+  el('currencySelect').setAttribute('aria-label', t.currency);
+  el('presetSelect').setAttribute('aria-label', t.preset);
+  for (const node of document.querySelectorAll('[data-aria-label]')) {
+    node.setAttribute('aria-label', t[node.dataset.ariaLabel]);
+  }
+  for (const node of document.querySelectorAll('[data-text]')) {
+    node.textContent = t[node.dataset.text];
+  }
+  for (const node of document.querySelectorAll('[data-rich]')) {
+    renderRichText(node, t[node.dataset.rich]);
+  }
+  const otherApps = el('otherApps');
+  if (otherApps) otherApps.setAttribute('aria-label', t.otherAppsAria);
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'rebalance-calc', v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+  populatePresetSelect();
+  renderRows();
+  syncControlsFromState();
+  updateOutputs();
+}
+
+function syncControlsFromState() {
+  const cur = Calc.getCurrency(state.currency);
+  el('currencySelect').value = state.currency;
+  el('cashPrefix').textContent = cur.symbol;
+  el('minTradePrefix').textContent = cur.symbol;
+  const cashInput = el('cashFlowInput');
+  if (document.activeElement !== cashInput) {
+    cashInput.value = String(state.cashFlow);
+  }
+  const minInput = el('minTradeInput');
+  if (document.activeElement !== minInput) {
+    minInput.value = String(state.minTrade);
+  }
+  el('showPricesToggle').checked = state.showPrices;
+  el('wholeSharesToggle').checked = state.wholeShares;
+  el('wholeSharesToggle').disabled = !state.showPrices;
+
+  const holdingsCard = document.querySelector('.holdings-card');
+  holdingsCard.classList.toggle('with-prices', state.showPrices);
+
+  const isBuyOnly = state.mode !== 'both';
+  el('modeBuyOnly').classList.toggle('active', isBuyOnly);
+  el('modeBuyOnly').setAttribute('aria-pressed', String(isBuyOnly));
+  el('modeBoth').classList.toggle('active', !isBuyOnly);
+  el('modeBoth').setAttribute('aria-pressed', String(!isBuyOnly));
+}
+
+function makeLabeledWrap(cls, labelText, child) {
+  const wrap = document.createElement('div');
+  wrap.className = cls;
+  if (labelText) {
+    const lbl = document.createElement('span');
+    lbl.className = 'row-field-label';
+    lbl.textContent = labelText;
+    wrap.append(lbl);
+  }
+  wrap.append(child);
+  return wrap;
+}
+
+function renderRows() {
+  const list = el('holdingsList');
+  const t = currentStrings();
+  list.replaceChildren();
+  rowRefs.clear();
+
+  if (state.rows.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = t.warnEmpty;
+    list.append(empty);
+    return;
+  }
+
+  state.rows.forEach((row, idx) => {
+    const color = Calc.PALETTE[idx % Calc.PALETTE.length];
+    const rowEl = document.createElement('div');
+    rowEl.className = 'holding-row';
+    rowEl.dataset.id = row.id;
+
+    // Asset name
+    const assetWrap = document.createElement('div');
+    assetWrap.className = 'cell-asset';
+    const dot = document.createElement('span');
+    dot.className = 'asset-dot';
+    dot.style.background = color;
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'cell-input';
+    nameInput.value = row.name;
+    nameInput.maxLength = 40;
+    nameInput.placeholder = t.assetPlaceholder;
+    nameInput.setAttribute('aria-label', `${t.colAsset} ${idx + 1}`);
+    nameInput.addEventListener('input', () => {
+      row.name = nameInput.value;
+      saveState();
+      updateOutputs();
+    });
+    assetWrap.append(dot, nameInput);
+
+    // Current value
+    const valInput = document.createElement('input');
+    valInput.type = 'text';
+    valInput.inputMode = 'decimal';
+    valInput.className = 'cell-input num';
+    valInput.dir = 'ltr';
+    valInput.value = String(row.value);
+    valInput.setAttribute('aria-label', `${row.name || t.colAsset} ${t.colValue}`);
+    valInput.addEventListener('input', () => {
+      const n = Calc.parseNumber(valInput.value);
+      row.value = Number.isFinite(n) && n >= 0 ? n : 0;
+      saveState();
+      updateOutputs();
+    });
+    const valWrap = makeLabeledWrap('cell-value', t.colValue, valInput);
+
+    // Target %
+    const targetInput = document.createElement('input');
+    targetInput.type = 'text';
+    targetInput.inputMode = 'decimal';
+    targetInput.className = 'cell-input num';
+    targetInput.dir = 'ltr';
+    targetInput.value = String(row.target);
+    targetInput.setAttribute('aria-label', `${row.name || t.colAsset} ${t.colTarget}`);
+    targetInput.addEventListener('input', () => {
+      const n = Calc.parseNumber(targetInput.value);
+      row.target = Number.isFinite(n) && n >= 0 ? Math.min(1000, n) : 0;
+      saveState();
+      updateOutputs();
+    });
+    const targetWrap = makeLabeledWrap('cell-target', t.colTarget, targetInput);
+
+    // Unit price (optional column)
+    const priceInput = document.createElement('input');
+    priceInput.type = 'text';
+    priceInput.inputMode = 'decimal';
+    priceInput.className = 'cell-input num';
+    priceInput.dir = 'ltr';
+    priceInput.value = row.price > 0 ? String(row.price) : '';
+    priceInput.placeholder = '—';
+    priceInput.setAttribute('aria-label', `${row.name || t.colAsset} ${t.colPrice}`);
+    priceInput.addEventListener('input', () => {
+      const n = Calc.parseNumber(priceInput.value);
+      row.price = Number.isFinite(n) && n > 0 ? n : 0;
+      saveState();
+      updateOutputs();
+    });
+    const priceWrap = makeLabeledWrap('price-col', t.colPrice, priceInput);
+
+    // Current % / Drift
+    const driftWrap = document.createElement('div');
+    driftWrap.className = 'cell-drift';
+    const driftLbl = document.createElement('span');
+    driftLbl.className = 'row-field-label';
+    driftLbl.textContent = t.colDrift;
+    const driftMain = document.createElement('span');
+    driftMain.className = 'drift-main';
+    driftMain.dir = 'ltr';
+    const driftSub = document.createElement('span');
+    driftSub.className = 'drift-sub';
+    driftSub.dir = 'ltr';
+    driftWrap.append(driftLbl, driftMain, driftSub);
+
+    // Action badge + shares
+    const actionWrap = document.createElement('div');
+    actionWrap.className = 'cell-action';
+    const actionLbl = document.createElement('span');
+    actionLbl.className = 'row-field-label';
+    actionLbl.textContent = t.colAction;
+    const actionBox = document.createElement('div');
+    const badge = document.createElement('span');
+    badge.className = 'action-badge hold';
+    badge.dir = 'ltr';
+    const sharesSub = document.createElement('span');
+    sharesSub.className = 'shares-sub';
+    sharesSub.dir = 'ltr';
+    actionBox.append(badge, sharesSub);
+    actionWrap.append(actionLbl, actionBox);
+
+    // After %
+    const afterWrap = document.createElement('div');
+    afterWrap.className = 'cell-after';
+    const afterLbl = document.createElement('span');
+    afterLbl.className = 'row-field-label';
+    afterLbl.textContent = t.colAfter;
+    const afterVal = document.createElement('span');
+    afterVal.dir = 'ltr';
+    afterWrap.append(afterLbl, afterVal);
+
+    // Remove button
+    const removeWrap = document.createElement('div');
+    removeWrap.className = 'cell-remove';
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'remove-btn';
+    removeBtn.textContent = '×';
+    removeBtn.setAttribute('aria-label', `${t.removeAsset} ${row.name || idx + 1}`);
+    removeBtn.addEventListener('click', () => removeRow(row.id));
+    removeWrap.append(removeBtn);
+
+    rowEl.append(assetWrap, valWrap, targetWrap, priceWrap, driftWrap, actionWrap, afterWrap, removeWrap);
+    list.append(rowEl);
+    rowRefs.set(row.id, { driftMain, driftSub, badge, sharesSub, afterVal, dot });
+  });
+}
+
+function removeRow(id) {
+  const prev = cloneState(state);
+  const removed = state.rows.find(r => r.id === id);
+  state.rows = state.rows.filter(r => r.id !== id);
+  saveState();
+  renderRows();
+  updateOutputs();
+  const t = currentStrings();
+  showToast(t.removedToast.replace('{name}', removed?.name || ''), {
+    onUndo: () => {
+      state = prev;
+      saveState();
+      renderRows();
+      syncControlsFromState();
+      updateOutputs();
+    }
+  });
+}
+
+function renderStackedBar(container, segments) {
+  container.replaceChildren();
+  const total = segments.reduce((s, seg) => s + seg.pct, 0);
+  if (total <= 0) return;
+  for (const seg of segments) {
+    if (seg.pct <= 0.05) continue;
+    const piece = document.createElement('div');
+    piece.className = 'bar-seg';
+    piece.style.width = `${(seg.pct / total) * 100}%`;
+    piece.style.background = seg.color;
+    piece.title = `${seg.name}: ${Calc.formatPct(seg.pct, 1)}`;
+    container.append(piece);
+  }
+}
+
+function updateOutputs() {
+  const t = currentStrings();
+  const res = Calc.calculateRebalance({
+    rows: state.rows,
+    currency: state.currency,
+    mode: state.mode,
+    cashFlow: state.cashFlow,
+    minTrade: state.minTrade,
+    wholeShares: state.showPrices && state.wholeShares
+  });
+  lastResult = res;
+
+  el('kpiCurrent').textContent = Calc.formatMoney(res.currentTotal, res.currency);
+  el('kpiProjected').textContent = Calc.formatMoney(res.projectedTotal, res.currency);
+
+  const banner = el('statusBanner');
+  const statusText = el('statusText');
+  const normalizeBtn = el('normalizeBtn');
+  if (res.status === 'ok') {
+    banner.hidden = true;
+    normalizeBtn.hidden = true;
+  } else {
+    banner.hidden = false;
+    normalizeBtn.hidden = res.status !== 'target-mismatch';
+    const map = {
+      'target-mismatch': t.warnTargetMismatch.replace('{sum}', Calc.formatPct(res.targetSum, 1)),
+      'zero-target': t.warnZeroTarget,
+      'negative-total': t.warnNegativeTotal,
+      'empty': t.warnEmpty,
+      'zero-total': t.warnZeroTotal
+    };
+    statusText.textContent = map[res.status] || '';
+  }
+
+  const effBadge = el('effectiveBadge');
+  if (res.status === 'ok' && res.effectiveMode === 'sell-only') {
+    effBadge.hidden = false;
+    effBadge.textContent = t.modeSellOnlyBadge;
+  } else {
+    effBadge.hidden = true;
+  }
+
+  const targetSumEl = el('statTargetSum');
+  targetSumEl.textContent = Calc.formatPct(res.targetSum, 1);
+  targetSumEl.classList.toggle('warn', res.status === 'target-mismatch' || res.status === 'zero-target');
+
+  el('statMaxDrift').textContent =
+    `${Calc.formatPct(res.maxAbsDriftBefore, 1)} → ${Calc.formatPct(res.maxAbsDriftAfter, 1)}`;
+  el('statTotalBuy').textContent = Calc.formatMoney(res.totalBuy, res.currency);
+  el('statTotalSell').textContent = Calc.formatMoney(res.totalSell, res.currency);
+  el('statUnallocated').textContent = Calc.formatMoney(res.unallocatedCash, res.currency);
+
+  const zeroSellNote = el('zeroSellNote');
+  const zeroSellLabel = el('zeroSellLabel');
+  const zeroSellValue = el('zeroSellValue');
+  if (res.status === 'ok' && state.mode === 'buy-only' && state.cashFlow >= 0) {
+    zeroSellNote.hidden = false;
+    if (res.zeroSellExtraCash === null) {
+      zeroSellLabel.textContent = t.zeroSellImpossible;
+      zeroSellValue.textContent = '—';
+    } else if (res.zeroSellExtraCash <= (res.currency === 'JPY' || res.currency === 'TWD' || res.currency === 'KRW' ? 1 : 0.01)) {
+      zeroSellLabel.textContent = t.zeroSellReady;
+      zeroSellValue.textContent = '✓';
+    } else {
+      zeroSellLabel.textContent = t.zeroSellNeeded;
+      zeroSellValue.textContent = '+' + Calc.formatMoney(res.zeroSellExtraCash, res.currency);
+    }
+  } else {
+    zeroSellNote.hidden = true;
+  }
+
+  el('copyPlanBtn').disabled = res.status !== 'ok';
+  el('sharePlanBtn').disabled = res.status !== 'ok';
+
+  // Update individual row readouts in place so inputs keep focus & caret!
+  for (const r of res.rows) {
+    const refs = rowRefs.get(r.id);
+    if (!refs) continue;
+    refs.dot.style.background = r.color;
+    refs.driftMain.textContent = Calc.formatPct(r.currentPct, 1);
+    refs.driftSub.textContent = Calc.formatPct(r.driftPct, 1, true);
+    refs.driftSub.className = 'drift-sub ' + (r.driftPct > 0.15 ? 'pos' : (r.driftPct < -0.15 ? 'neg' : ''));
+
+    if (r.action === 'buy') {
+      refs.badge.className = 'action-badge buy';
+      refs.badge.textContent = `${t.actionBuy} ${Calc.formatMoney(r.trade, res.currency)}`;
+    } else if (r.action === 'sell') {
+      refs.badge.className = 'action-badge sell';
+      refs.badge.textContent = `${t.actionSell} ${Calc.formatMoney(-r.trade, res.currency)}`;
+    } else {
+      refs.badge.className = 'action-badge hold';
+      refs.badge.textContent = t.actionHold;
+    }
+
+    if (state.showPrices && r.price > 0 && r.action !== 'hold') {
+      if (state.wholeShares && r.shares !== null) {
+        refs.sharesSub.textContent = `${Math.abs(r.shares)} ${t.sharesShort}`;
+      } else if (r.approxShares !== null) {
+        refs.sharesSub.textContent = `${t.numApprox} ${Math.abs(r.approxShares).toFixed(2)} ${t.sharesShort}`;
+      } else {
+        refs.sharesSub.textContent = '';
+      }
+    } else {
+      refs.sharesSub.textContent = '';
+    }
+
+    refs.afterVal.textContent = Calc.formatPct(r.afterPct, 1);
+  }
+
+  // Allocation comparison bars + legend
+  renderStackedBar(el('barCurrent'), res.rows.map(r => ({ name: r.name, pct: r.currentPct, color: r.color })));
+  renderStackedBar(el('barAfter'), res.rows.map(r => ({ name: r.name, pct: r.afterPct, color: r.color })));
+  renderStackedBar(el('barTarget'), res.rows.map(r => ({ name: r.name, pct: r.target, color: r.color })));
+
+  const legend = el('allocLegend');
+  legend.replaceChildren();
+  for (const r of res.rows) {
+    const li = document.createElement('li');
+    const sw = document.createElement('span');
+    sw.className = 'swatch';
+    sw.style.background = r.color;
+    const lbl = document.createElement('span');
+    lbl.textContent = `${r.name} ${Calc.formatPct(r.target, 1)}`;
+    li.append(sw, lbl);
+    legend.append(li);
+  }
+}
+
+function buildPlanSummary() {
+  if (!lastResult || lastResult.status !== 'ok') return '';
+  const t = currentStrings();
+  const r = lastResult;
+  const modeText = r.effectiveMode === 'sell-only'
+    ? t.modeSellOnlyBadge
+    : (r.effectiveMode === 'both' ? t.modeBoth : t.modeBuyOnly);
+  const lines = [
+    `${t.planHeader} (${r.currency})`,
+    `${t.planMode}: ${modeText}`,
+    `${t.planCurrent}: ${Calc.formatMoney(r.currentTotal, r.currency)} | ${t.planCash}: ${Calc.formatMoney(r.cashFlow, r.currency, { signed: true })}`,
+    `${t.planDrift}: ${Calc.formatPct(r.maxAbsDriftBefore, 1)} → ${Calc.formatPct(r.maxAbsDriftAfter, 1)}`,
+    '---'
+  ];
+  for (const row of r.rows) {
+    const act = row.action === 'buy'
+      ? `${t.actionBuy} ${Calc.formatMoney(row.trade, r.currency)}`
+      : (row.action === 'sell' ? `${t.actionSell} ${Calc.formatMoney(-row.trade, r.currency)}` : t.actionHold);
+    const shareNote = state.showPrices && row.price > 0 && row.action !== 'hold'
+      ? (state.wholeShares && row.shares !== null
+          ? ` (${Math.abs(row.shares)} ${t.sharesShort})`
+          : (row.approxShares !== null ? ` (${t.numApprox} ${Math.abs(row.approxShares).toFixed(2)} ${t.sharesShort})` : ''))
+      : '';
+    lines.push(`${row.name}: ${act}${shareNote} [${Calc.formatPct(row.currentPct, 1)} → ${Calc.formatPct(row.afterPct, 1)} / ${Calc.formatPct(row.target, 1)}]`);
+  }
+  lines.push('---');
+  lines.push(`${t.planTotalBuy}: ${Calc.formatMoney(r.totalBuy, r.currency)} | ${t.planTotalSell}: ${Calc.formatMoney(r.totalSell, r.currency)} | ${t.planCashLeft}: ${Calc.formatMoney(r.unallocatedCash, r.currency)}`);
+  lines.push(t.planNote);
+  return lines.join('\n');
+}
+
+async function copyText(text) {
+  const t = currentStrings();
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      showToast(t.copied);
+      return;
+    }
+  } catch { /* fall through to legacy copy */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    showToast(ok ? t.copied : t.copyFailed);
+  } catch {
+    showToast(t.copyFailed);
+  }
+}
+
+// Event bindings
+el('version').textContent = RELEASE;
+populateStaticSelects();
+
+languageSelect.addEventListener('change', () => {
+  choice = matchLanguage(languageSelect.value);
+  try {
+    if (choice) localStorage.setItem(langStorageKey, choice);
+    else localStorage.removeItem(langStorageKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+});
+
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
+
+el('help').addEventListener('click', () => dialog.showModal());
+document.addEventListener('keydown', event => {
+  const tag = event.target?.tagName;
+  if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !dialog.open) {
+    event.preventDefault();
+    dialog.showModal();
+  }
+});
+
+el('cashFlowInput').addEventListener('input', event => {
+  const n = Calc.parseNumber(event.target.value);
+  state.cashFlow = Number.isFinite(n) ? n : 0;
+  saveState();
+  updateOutputs();
+});
+
+el('minTradeInput').addEventListener('input', event => {
+  const n = Calc.parseNumber(event.target.value);
+  state.minTrade = Number.isFinite(n) && n >= 0 ? n : 0;
+  saveState();
+  updateOutputs();
+});
+
+el('modeBuyOnly').addEventListener('click', () => {
+  if (state.mode === 'buy-only') return;
+  state.mode = 'buy-only';
+  saveState();
+  syncControlsFromState();
+  updateOutputs();
+});
+
+el('modeBoth').addEventListener('click', () => {
+  if (state.mode === 'both') return;
+  state.mode = 'both';
+  saveState();
+  syncControlsFromState();
+  updateOutputs();
+});
+
+el('currencySelect').addEventListener('change', event => {
+  if (!Object.hasOwn(Calc.CURRENCIES, event.target.value)) return;
+  state.currency = event.target.value;
+  saveState();
+  syncControlsFromState();
+  updateOutputs();
+});
+
+el('presetSelect').addEventListener('change', event => {
+  const key = event.target.value;
+  if (!key || !Object.hasOwn(Calc.PRESETS, key)) return;
+  const prev = cloneState(state);
+  state = buildPresetState(key);
+  event.target.value = '';
+  saveState();
+  renderRows();
+  syncControlsFromState();
+  updateOutputs();
+  showToast(currentStrings().resetToast, {
+    onUndo: () => {
+      state = prev;
+      saveState();
+      renderRows();
+      syncControlsFromState();
+      updateOutputs();
+    }
+  });
+});
+
+el('showPricesToggle').addEventListener('change', event => {
+  state.showPrices = event.target.checked;
+  if (!state.showPrices) state.wholeShares = false;
+  saveState();
+  syncControlsFromState();
+  updateOutputs();
+});
+
+el('wholeSharesToggle').addEventListener('change', event => {
+  state.wholeShares = event.target.checked;
+  saveState();
+  updateOutputs();
+});
+
+el('addAssetBtn').addEventListener('click', () => {
+  if (state.rows.length >= 100) return;
+  const newRow = {
+    id: makeRowId(),
+    name: '',
+    value: 0,
+    target: 0,
+    price: 0
+  };
+  state.rows.push(newRow);
+  saveState();
+  renderRows();
+  updateOutputs();
+  const input = document.querySelector(`.holding-row[data-id="${newRow.id}"] .cell-asset input`);
+  input?.focus();
+});
+
+el('normalizeBtn').addEventListener('click', () => {
+  const prev = cloneState(state);
+  state.rows = Calc.normalizeTargets(state.rows);
+  saveState();
+  renderRows();
+  updateOutputs();
+  showToast(currentStrings().normalizedToast, {
+    onUndo: () => {
+      state = prev;
+      saveState();
+      renderRows();
+      updateOutputs();
+    }
+  });
+});
+
+el('copyPlanBtn').addEventListener('click', () => {
+  const text = buildPlanSummary();
+  if (text) copyText(text);
+});
+
+el('sharePlanBtn').addEventListener('click', async () => {
+  const text = buildPlanSummary();
+  if (!text) return;
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: currentStrings().appTitle, text });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  await copyText(text);
+});
+
+el('exportBtn').addEventListener('click', () => {
+  const payload = {
+    app: 'rebalance-calc',
+    version: typeof RELEASE === 'string' ? RELEASE : 'v001',
+    exportedAt: new Date().toISOString(),
+    ...cloneState(state)
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.setAttribute('href', url);
+  a.download = `rebalance-calc-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(currentStrings().exported);
+});
+
+el('importBtn').addEventListener('click', () => el('importFile').click());
+el('importFile').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const validated = Calc.validatePortfolioImport(JSON.parse(text));
+    const prev = cloneState(state);
+    state = {
+      ...validated,
+      showPrices: validated.rows.some(r => r.price > 0)
+    };
+    saveState();
+    renderRows();
+    syncControlsFromState();
+    updateOutputs();
+    showToast(currentStrings().imported, {
+      onUndo: () => {
+        state = prev;
+        saveState();
+        renderRows();
+        syncControlsFromState();
+        updateOutputs();
+      }
+    });
+  } catch {
+    showToast(currentStrings().importFailed, { durationMs: 3200 });
+  }
+});
+
+el('resetBtn').addEventListener('click', () => {
+  const prev = cloneState(state);
+  state = buildPresetState(Calc.defaultPresetForLocale(activeLang()));
+  saveState();
+  renderRows();
+  syncControlsFromState();
+  updateOutputs();
+  showToast(currentStrings().resetToast, {
+    onUndo: () => {
+      state = prev;
+      saveState();
+      renderRows();
+      syncControlsFromState();
+      updateOutputs();
+    }
+  });
+});
+
+el('clearBtn').addEventListener('click', () => {
+  const prev = cloneState(state);
+  state = {
+    ...cloneState(state),
+    cashFlow: 0,
+    rows: []
+  };
+  saveState();
+  renderRows();
+  syncControlsFromState();
+  updateOutputs();
+  showToast(currentStrings().clearedToast, {
+    onUndo: () => {
+      state = prev;
+      saveState();
+      renderRows();
+      syncControlsFromState();
+      updateOutputs();
+    }
+  });
+});
+
+el('crashReload').addEventListener('click', () => {
+  el('crashOverlay').hidden = true;
+  try {
+    renderRows();
+    syncControlsFromState();
+    updateOutputs();
+  } catch { /* stay visible if recovery fails */ }
+});
+el('crashReset').addEventListener('click', () => {
+  try { localStorage.removeItem(stateStorageKey); } catch {}
+  state = buildPresetState(Calc.defaultPresetForLocale(activeLang()));
+  saveState();
+  el('crashOverlay').hidden = true;
+  renderRows();
+  syncControlsFromState();
+  updateOutputs();
+});
+
+translate();
+</script>
+</body>
+</html>
