@@ -53,3 +53,11 @@ node tools/preview.mjs
 ## 已知限制與下一步
 - 目前為 `v001 · Beta`（僅本機提交，待 GH 發布員單線建倉與 Pages 發布）。
 - 未來轉正式版前待辦：補齊 16 個其他 UI 語系、執行 5 角色 Persona QA、視需求評估是否支援多組已命名投資組合與 CSV 匯出。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T10:07:27.719Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/rebalance-calc（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/rebalance-calc/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs rebalance-calc --sync --queue` 投遞至 `webApps` 待合批收錄。
